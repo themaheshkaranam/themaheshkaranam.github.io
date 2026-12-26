@@ -202,3 +202,116 @@ var tabs=s.querySelectorAll('[data-ai-tab]');var panels=s.querySelectorAll('[dat
 tabs.forEach(function(t){t.addEventListener('click',function(){tabs.forEach(function(x){x.setAttribute('aria-selected',x===t?'true':'false');});panels.forEach(function(p){p.hidden=p.getAttribute('data-ai-panel')!==t.getAttribute('data-ai-tab');});});});
 })();
 </script>
+<!-- booking section -->
+<style>
+#book .book-card{background:#f4f8fc;border:1px solid #dbe5f0;border-radius:22px;padding:28px;box-shadow:0 10px 28px rgba(13,43,76,.08)}
+#book .book-note{background:#fff;border:1px solid #dbe5f0;border-left:5px solid #0b5cad;border-radius:14px;padding:16px 18px;margin:0 0 22px;color:#335}
+#book .book-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#book label{display:block;font-weight:700;color:#0d2b4c;margin:0 0 6px}
+#book input,#book select,#book textarea{width:100%;box-sizing:border-box;border:1px solid #b9cadd;border-radius:12px;padding:12px 14px;font:inherit;background:#fff;color:#16283d}
+#book textarea{min-height:96px;resize:vertical}
+#book .book-wide{grid-column:1/-1}
+#book .book-summary{background:#0d2b4c;color:#fff;border-radius:16px;padding:20px;margin:22px 0;white-space:pre-line;line-height:1.55}
+#book .book-actions{display:flex;flex-wrap:wrap;gap:12px}
+#book button,#book .book-link{border:0;border-radius:999px;padding:13px 20px;font:inherit;font-weight:700;cursor:pointer;background:#0b5cad;color:#fff;text-decoration:none;display:inline-block}
+#book button.book-secondary{background:#fff;color:#0b5cad;border:2px solid #0b5cad;padding:11px 18px}
+#book .book-status{min-height:24px;margin:14px 0 0;color:#0b5cad;font-weight:700}
+@media(max-width:700px){#book .book-grid{grid-template-columns:1fr}#book .book-card{padding:20px}#book .book-actions button,#book .book-actions .book-link{width:100%;text-align:center;box-sizing:border-box}}
+</style>
+<script>
+(function(){
+if(document.getElementById('book'))return;
+var connect=document.getElementById('connect');
+if(!connect)return;
+var s=document.createElement('section');
+s.id='book';
+s.innerHTML=`<h2>Book a meeting with Mahesh</h2>
+<p class="book-note"><strong>This is a meeting request.</strong> Choose the details below and this page will prepare a clear request for you to copy and send through LinkedIn. This static page cannot confirm bookings directly. Mahesh confirms by reply.</p>
+<div class="book-card">
+<form id="bookForm" novalidate>
+<div class="book-grid">
+<div><label for="bookType">Meeting type</label><select id="bookType"><option>Introductory conversation</option><option>Operations consultation</option><option>Partnership discussion</option><option>Career conversation</option><option>Speaking invitation</option></select></div>
+<div><label for="bookDuration">Duration</label><select id="bookDuration"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></div>
+<div><label for="bookDate">Preferred weekday date</label><input id="bookDate" type="date" required></div>
+<div><label for="bookTime">Preferred start time Eastern</label><select id="bookTime"></select></div>
+<div><label for="bookFormat">Meeting format</label><select id="bookFormat"><option>Video call</option><option>Phone call</option><option>In person in the Atlanta area</option></select></div>
+<div><label for="bookName">Your name</label><input id="bookName" type="text" autocomplete="name" placeholder="Your full name"></div>
+<div><label for="bookEmail">Your email</label><input id="bookEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
+<div><label for="bookCompany">Company</label><input id="bookCompany" type="text" autocomplete="organization" placeholder="Your company or organization"></div>
+<div class="book-wide"><label for="bookTopic">Topic</label><textarea id="bookTopic" placeholder="What would you like to discuss with Mahesh?"></textarea></div>
+</div>
+<div class="book-summary" id="bookSummary" aria-live="polite"></div>
+<div class="book-actions"><button type="button" id="bookCopy">Copy prepared request</button><button type="button" id="bookIcs" class="book-secondary">Download calendar hold</button><a class="book-link" href="https://www.linkedin.com/in/maheshkaranam" target="_blank" rel="noopener">Open LinkedIn</a></div>
+<p class="book-status" id="bookStatus" aria-live="polite"></p>
+</form>
+</div>`;
+connect.parentNode.insertBefore(s,connect);
+var navLink=document.querySelector('nav a[href="#connect"]');
+if(navLink){var a=document.createElement('a');a.href='#book';a.textContent='Book';navLink.parentNode.insertBefore(a,navLink);}
+var footer=document.querySelector('footer');
+if(footer){var f=document.createElement('a');f.href='#book';f.textContent='Book';footer.appendChild(document.createTextNode(' '));footer.appendChild(f);}
+function el(id){return document.getElementById(id);}
+var timeSel=el('bookTime');
+for(var h=9;h<=16;h++){[0,30].forEach(function(m){var label=((h+11)%12+1)+':'+(m?'30':'00')+' '+(h<12?'AM':'PM')+' Eastern';var o=document.createElement('option');o.value=(h<10?'0':'')+h+':'+(m?'30':'00');o.textContent=label;if(h===10&&m===0)o.selected=true;timeSel.appendChild(o);});}
+var dateInput=el('bookDate');
+function pad(n){return (n<10?'0':'')+n;}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+var now=new Date();dateInput.min=iso(now);
+var def=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+while(def.getDay()===0||def.getDay()===6)def.setDate(def.getDate()+1);
+dateInput.value=iso(def);
+function chosenDate(){if(!dateInput.value)return null;var p=dateInput.value.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+function isWeekday(d){return d&&d.getDay()!==0&&d.getDay()!==6;}
+function dateLabel(d){return d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});}
+function timeLabel(){return timeSel.options[timeSel.selectedIndex].textContent;}
+function requestText(){
+var d=chosenDate();
+var lines=['Hello Mahesh,','','I would like to request a meeting with you.','','Meeting type: '+el('bookType').value,'Duration: '+el('bookDuration').value+' minutes','Preferred date: '+(d?dateLabel(d):'To be chosen'),'Preferred start time: '+timeLabel(),'Meeting format: '+el('bookFormat').value];
+if(el('bookName').value.trim())lines.push('Name: '+el('bookName').value.trim());
+if(el('bookEmail').value.trim())lines.push('Email: '+el('bookEmail').value.trim());
+if(el('bookCompany').value.trim())lines.push('Company: '+el('bookCompany').value.trim());
+if(el('bookTopic').value.trim())lines.push('Topic: '+el('bookTopic').value.trim());
+lines.push('','Please let me know if this time works or suggest another time that suits you. Thank you.');
+return lines.join('\n');
+}
+function update(){
+var d=chosenDate();
+var head=isWeekday(d)?'Your prepared request':'Please choose a weekday date. Meetings are requested for Monday through Friday.';
+el('bookSummary').textContent=head+'\n\n'+requestText();
+}
+['bookType','bookDuration','bookDate','bookTime','bookFormat','bookName','bookEmail','bookCompany','bookTopic'].forEach(function(id){el(id).addEventListener('input',update);el(id).addEventListener('change',update);});
+update();
+function valid(){
+if(!isWeekday(chosenDate())){el('bookStatus').textContent='Please choose a weekday date before copying or downloading.';dateInput.focus();return false;}
+return true;
+}
+el('bookCopy').addEventListener('click',function(){
+if(!valid())return;
+var text=requestText();
+function done(){el('bookStatus').textContent='Your request is copied. Paste it into a LinkedIn message to Mahesh.';}
+function fallback(){var t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');done();}catch(e){el('bookStatus').textContent='Copy was not available. Please select the summary text and copy it manually.';}t.remove();}
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,fallback);}else fallback();
+});
+function easternToUtc(d,hour,minute){
+var guess=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),hour,minute);
+var parts={};
+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).formatToParts(new Date(guess)).forEach(function(p){parts[p.type]=p.value;});
+var shown=Date.UTC(+parts.year,+parts.month-1,+parts.day,+(parts.hour%24),+parts.minute,+parts.second);
+return new Date(guess+(guess-shown));
+}
+function stamp(dt){return dt.getUTCFullYear()+pad(dt.getUTCMonth()+1)+pad(dt.getUTCDate())+'T'+pad(dt.getUTCHours())+pad(dt.getUTCMinutes())+'00Z';}
+function esc(t){return t.replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');}
+el('bookIcs').addEventListener('click',function(){
+if(!valid())return;
+var d=chosenDate();var tp=timeSel.value.split(':');
+var start=easternToUtc(d,+tp[0],+tp[1]);
+var end=new Date(start.getTime()+(+el('bookDuration').value)*60000);
+var ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mahesh Karanam//Meeting Request//EN','BEGIN:VEVENT','UID:'+Date.now()+'@maheshkaranam.com','DTSTAMP:'+stamp(new Date()),'DTSTART:'+stamp(start),'DTEND:'+stamp(end),'SUMMARY:'+esc('Meeting request with Mahesh Karanam: '+el('bookType').value),'DESCRIPTION:'+esc(requestText()+'\n\nThis calendar hold is a request only. Mahesh confirms by reply.'),'LOCATION:'+esc(el('bookFormat').value),'STATUS:TENTATIVE','END:VEVENT','END:VCALENDAR'].join('\r\n');
+var blob=new Blob([ics],{type:'text/calendar'});
+var url=URL.createObjectURL(blob);
+var a=document.createElement('a');a.href=url;a.download='maheshMeetingHold.ics';document.body.appendChild(a);a.click();a.remove();
+setTimeout(function(){URL.revokeObjectURL(url);},1000);
+el('bookStatus').textContent='Your calendar hold is downloaded. It is a request only until Mahesh confirms by reply.';
+});
+})();
+</script>
